@@ -1,0 +1,2277 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>らくがき - 即興お絵描き＆クリップボードコピー</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+    :root {
+      --bg-app: #f4f4f5;
+      --bg-surface: #ffffff;
+      --bg-card: #f8fafc;
+      --bg-hover: #f1f5f9;
+      --bg-canvas-area: #eef2f6;
+      --dot-canvas-area: #cbd5e1;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text-main: #0f172a;
+      --text-sub: #475569;
+      --text-muted: #94a3b8;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --accent-text: #1d4ed8;
+      --slider-track: #cbd5e1;
+      --thumb-bg: #2563eb;
+    }
+
+    html.dark {
+      --bg-app: #141416;
+      --bg-surface: #1e1e22;
+      --bg-card: #26262b;
+      --bg-hover: #2e2e34;
+      --bg-canvas-area: #121214;
+      --dot-canvas-area: #2a2a30;
+      --border: #2e2e35;
+      --border-strong: #3f3f46;
+      --text-main: #f4f4f5;
+      --text-sub: #d4d4d8;
+      --text-muted: #71717a;
+      --accent: #3b82f6;
+      --accent-soft: rgba(59, 130, 246, 0.18);
+      --accent-text: #93c5fd;
+      --slider-track: #3f3f46;
+      --thumb-bg: #60a5fa;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      overscroll-behavior: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    canvas {
+      touch-action: none;
+    }
+
+    .surface-bar {
+      background-color: var(--bg-surface);
+      border-color: var(--border);
+      color: var(--text-main);
+    }
+
+    .surface-card {
+      background-color: var(--bg-card);
+      border-color: var(--border);
+    }
+
+    .ui-divider {
+      background-color: var(--border);
+    }
+
+    .ui-btn {
+      background-color: var(--bg-surface);
+      border-color: var(--border);
+      color: var(--text-sub);
+    }
+    .ui-btn:hover {
+      background-color: var(--bg-hover);
+    }
+
+    .tool-btn {
+      background-color: var(--bg-surface);
+      border-color: var(--border);
+      color: var(--text-sub);
+    }
+    .tool-btn:hover {
+      background-color: var(--bg-hover);
+    }
+    .tool-btn.active {
+      background-color: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+
+    .preset-chip,
+    .style-chip {
+      background-color: var(--bg-surface);
+      border-color: var(--border);
+      color: var(--text-sub);
+    }
+    .preset-chip:hover,
+    .style-chip:hover {
+      background-color: var(--bg-hover);
+    }
+    .preset-chip.active,
+    .style-chip.active {
+      background-color: var(--accent-soft);
+      color: var(--accent-text);
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+
+    .color-swatch.active {
+      transform: scale(1.16);
+      box-shadow: 0 0 0 2px var(--bg-surface), 0 0 0 4px var(--accent);
+    }
+
+    .workspace-bg {
+      background-color: var(--bg-canvas-area);
+      background-image: radial-gradient(var(--dot-canvas-area) 1px, transparent 1px);
+      background-size: 16px 16px;
+    }
+
+    #canvas-frame.drag-over {
+      outline: 3px dashed var(--accent);
+      outline-offset: 4px;
+    }
+
+    /* Fully Custom Dropdowns (No Native <select>) */
+    .custom-dropdown-btn {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 0.5rem;
+      padding: 0.375rem 0.625rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-main);
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+      white-space: nowrap;
+    }
+    .custom-dropdown-btn:hover {
+      background-color: var(--bg-hover);
+    }
+    .custom-dropdown-btn[aria-expanded="true"] {
+      border-color: var(--accent);
+    }
+    .custom-dropdown-btn[aria-expanded="true"] svg {
+      transform: rotate(180deg);
+    }
+    .custom-dropdown-menu {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      min-width: 100%;
+      z-index: 60;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 0.625rem;
+      padding: 0.25rem;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.25), 0 4px 10px -2px rgba(0, 0, 0, 0.12);
+    }
+    .custom-dropdown-item {
+      display: flex;
+      align-items: center;
+      width: 100%;
+      text-align: left;
+      padding: 0.375rem 0.55rem;
+      border-radius: 0.4rem;
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--text-main);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.1s ease, color 0.1s ease;
+    }
+    .custom-dropdown-item:hover {
+      background-color: var(--bg-hover);
+    }
+    .custom-dropdown-item.active {
+      background-color: var(--accent-soft);
+      color: var(--accent-text);
+      font-weight: 600;
+    }
+
+    /* Fully Custom Slider (No Native <input type="range">) */
+    .custom-slider-track {
+      background: var(--slider-track);
+    }
+    .custom-slider-thumb {
+      position: absolute;
+      top: 50%;
+      width: 14px;
+      height: 14px;
+      border-radius: 9999px;
+      background: var(--thumb-bg);
+      border: 2px solid var(--bg-surface);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.32);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      transition: transform 0.1s ease;
+    }
+    .custom-slider:hover .custom-slider-thumb,
+    .custom-slider:focus-visible .custom-slider-thumb {
+      transform: translate(-50%, -50%) scale(1.15);
+    }
+    .custom-slider:focus-visible {
+      outline: none;
+    }
+
+    /* Color Wheel Cursors */
+    .picker-cursor {
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      border-radius: 9999px;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55), 0 1px 3px rgba(0, 0, 0, 0.35);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+
+    /* Image Object Overlay */
+    .img-box-item {
+      position: absolute;
+      box-sizing: border-box;
+      user-select: none;
+    }
+    .img-box-item.interactive {
+      cursor: move;
+    }
+    .img-box-item.selected {
+      outline: 2px solid #2563eb;
+      outline-offset: 1px;
+    }
+    /* TextBox Object Overlay */
+    .text-box-item {
+      position: absolute;
+      box-sizing: border-box;
+      cursor: move;
+      user-select: none;
+      transition: box-shadow 0.12s ease;
+    }
+    .text-box-item.selected {
+      outline: 2px dashed #2563eb;
+      outline-offset: 2px;
+    }
+    .text-box-item textarea {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      resize: none;
+      overflow: hidden;
+      background: transparent;
+      border: none;
+      outline: none;
+      width: 100%;
+      line-height: 1.4;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .obj-controls {
+      display: none;
+    }
+    .selected .obj-controls,
+    .editing .obj-controls {
+      display: flex;
+    }
+    .resize-handle-r {
+      position: absolute;
+      right: -6px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 10px;
+      height: 24px;
+      border-radius: 9999px;
+      background: #2563eb;
+      border: 2px solid #ffffff;
+      cursor: ew-resize;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+      z-index: 31;
+    }
+    .resize-handle-b {
+      position: absolute;
+      bottom: -6px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 24px;
+      height: 10px;
+      border-radius: 9999px;
+      background: #2563eb;
+      border: 2px solid #ffffff;
+      cursor: ns-resize;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+      z-index: 31;
+    }
+    .resize-handle-corner {
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      border-radius: 9999px;
+      background: #ffffff;
+      border: 2.5px solid #2563eb;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+      z-index: 32;
+    }
+    .resize-handle-tl { left: -7px; top: -7px; cursor: nwse-resize; }
+    .resize-handle-tr { right: -7px; top: -7px; cursor: nesw-resize; }
+    .resize-handle-bl { left: -7px; bottom: -7px; cursor: nesw-resize; }
+    .resize-handle-br { right: -7px; bottom: -7px; cursor: nwse-resize; }
+    kbd {
+      display: inline-block;
+      padding: 1px 5px;
+      font-size: 10px;
+      font-weight: 600;
+      line-height: 1.4;
+      color: var(--text-sub);
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-strong);
+      border-radius: 4px;
+      box-shadow: 0 1px 0 var(--border-strong);
+    }
+  </style>
+</head>
+<body class="h-screen w-screen overflow-hidden flex flex-col">
+
+  <!-- Top Header -->
+  <header class="surface-bar border-b px-3 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0 z-30">
+    <div class="flex items-center gap-2">
+      <div class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+        </svg>
+      </div>
+      <h1 class="text-base font-bold tracking-tight" style="color: var(--text-main);">らくがき</h1>
+    </div>
+
+    <!-- Action Controls -->
+    <div class="flex items-center gap-1.5 flex-wrap">
+      <button id="btn-new" type="button" title="新規作成（すべてリセット）" class="ui-btn px-2.5 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+        <span class="hidden sm:inline">新規作成</span>
+      </button>
+
+      <div class="ui-divider h-5 w-px mx-0.5"></div>
+
+      <button id="btn-undo" type="button" title="元に戻す (Ctrl+Z)" class="ui-btn px-2.5 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1 disabled:opacity-40 disabled:pointer-events-none transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"/></svg>
+        <span class="hidden md:inline">戻す</span>
+      </button>
+      <button id="btn-redo" type="button" title="やり直す (Ctrl+Y)" class="ui-btn px-2.5 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1 disabled:opacity-40 disabled:pointer-events-none transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 10h-10a8 8 0 00-8 8v2M21 10l-6 6m6-6l-6-6"/></svg>
+        <span class="hidden md:inline">進む</span>
+      </button>
+
+      <div class="ui-divider h-5 w-px mx-0.5"></div>
+
+      <div class="custom-dropdown relative" id="canvas-ratio-dropdown" data-value="1200x800">
+        <button id="canvas-ratio-btn" type="button" title="キャンバス比率" aria-haspopup="listbox" aria-expanded="false" class="custom-dropdown-btn flex items-center justify-between gap-1.5">
+          <span id="canvas-ratio-label">横長 3:2</span>
+          <svg class="w-3.5 h-3.5 shrink-0 opacity-70 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+        </button>
+        <div id="canvas-ratio-menu" role="listbox" class="custom-dropdown-menu hidden">
+          <button type="button" role="option" data-value="1200x800" class="custom-dropdown-item active">横長 3:2</button>
+          <button type="button" role="option" data-value="1280x720" class="custom-dropdown-item">ワイド 16:9</button>
+          <button type="button" role="option" data-value="900x900" class="custom-dropdown-item">正方形 1:1</button>
+          <button type="button" role="option" data-value="720x1080" class="custom-dropdown-item">縦長 2:3</button>
+        </div>
+      </div>
+
+      <button id="btn-grid" type="button" title="方眼グリッド表示切替 (G)" class="ui-btn px-2.5 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16M6 4v16M12 4v16M18 4v16"/></svg>
+        <span class="hidden lg:inline">方眼</span>
+      </button>
+
+      <button id="btn-paste" type="button" title="コピーした画像を貼り付け (Ctrl+V) / ファイル選択" class="ui-btn px-2.5 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+        <span class="hidden sm:inline">画像貼付</span>
+      </button>
+      <input id="image-file-input" type="file" accept="image/*" class="hidden" />
+
+      <button id="btn-clear" type="button" title="キャンバスをクリア" class="px-2.5 py-1.5 rounded-lg border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 text-red-500 text-xs font-medium flex items-center gap-1 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+        <span class="hidden sm:inline">消去</span>
+      </button>
+
+      <button id="btn-theme" type="button" title="テーマ切替（ライト/ダーク）" class="ui-btn w-7 h-7 rounded-lg border flex items-center justify-center transition">
+        <svg id="theme-icon-moon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+        <svg id="theme-icon-sun" class="w-4 h-4 hidden text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+      </button>
+
+      <button id="btn-shortcuts" type="button" title="ショートカット一覧 (?)" class="ui-btn w-7 h-7 rounded-lg border text-xs font-bold flex items-center justify-center transition">?</button>
+
+      <div class="ui-divider h-5 w-px mx-0.5"></div>
+
+      <button id="btn-download" type="button" title="PNG画像として保存" class="ui-btn px-2.5 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+        <span class="hidden md:inline">保存</span>
+      </button>
+
+      <button id="btn-copy" type="button" title="クリップボードに画像をコピー (Ctrl+C)" class="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 shadow-sm transition">
+        <svg id="copy-icon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg>
+        <span id="copy-btn-text">画像コピー</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content: Left Sidebar + Right Canvas -->
+  <div class="flex-1 flex flex-col md:flex-row overflow-hidden">
+
+    <!-- Left Tool & Color Sidebar -->
+    <aside class="surface-bar border-b md:border-b-0 md:border-r w-full md:w-64 shrink-0 z-20 p-2.5 md:p-3.5 flex flex-row md:flex-col gap-3 md:gap-4 overflow-x-auto md:overflow-x-hidden md:overflow-y-auto items-center md:items-stretch">
+
+      <!-- Tools Grid -->
+      <section class="shrink-0">
+        <div class="text-[11px] font-bold uppercase tracking-wider mb-1.5 hidden md:block" style="color: var(--text-muted);">ツール</div>
+        <div class="flex md:grid md:grid-cols-2 gap-1.5" role="toolbar" aria-label="描画ツール">
+          <button type="button" data-tool="select" title="選択・移動・サイズ変更 (V)" class="tool-btn px-2.5 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition shrink-0">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5"/></svg>
+            <span>選択</span>
+          </button>
+          <button type="button" data-tool="pen" title="ペン (P)" class="tool-btn active px-2.5 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition shrink-0">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+            <span>ペン</span>
+          </button>
+          <button type="button" data-tool="marker" title="蛍光マーカー (M)" class="tool-btn px-2.5 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition shrink-0">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10M12 3l6 6-9 9H3v-6l9-9z"/></svg>
+            <span>蛍光</span>
+          </button>
+          <button type="button" data-tool="arrow" title="矢印 (A / Shiftで水平・垂直)" class="tool-btn px-2.5 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition shrink-0">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 8l4 4m0 0l-4 4m4-4H3"/></svg>
+            <span>矢印</span>
+          </button>
+          <button type="button" data-tool="rect" title="四角形 (R / Shiftで正方形)" class="tool-btn px-2.5 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition shrink-0">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1"/></svg>
+            <span>四角</span>
+          </button>
+          <button type="button" data-tool="circle" title="円 (O / Shiftで正円)" class="tool-btn px-2.5 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition shrink-0">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>
+            <span>円</span>
+          </button>
+          <button type="button" data-tool="text" title="テキストボックス追加 (T)" class="tool-btn px-2.5 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition shrink-0">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M12 6v14M8 20h8"/></svg>
+            <span>文字Box</span>
+          </button>
+          <button type="button" data-tool="eraser" title="消しゴム (E)" class="tool-btn px-2.5 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition shrink-0">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 20H7L3 16c-.6-.6-.6-1.5 0-2.1l10-10c.6-.6 1.5-.6 2.1 0l5.9 5.9c.6.6.6 1.5 0 2.1L14 19"/></svg>
+            <span>消しゴム</span>
+          </button>
+        </div>
+      </section>
+
+      <div class="ui-divider hidden md:block h-px"></div>
+
+      <!-- Paint-App Style Triangle Color Wheel -->
+      <section class="shrink-0 flex md:flex-col items-center md:items-stretch gap-2.5">
+        <div class="hidden md:flex items-center justify-between">
+          <span class="text-[11px] font-bold uppercase tracking-wider" style="color: var(--text-muted);">カラー</span>
+          <div class="flex items-center gap-1.5">
+            <div id="active-color-chip" class="w-4 h-4 rounded-md border shrink-0" style="background-color: #1e293b; border-color: var(--border-strong);"></div>
+            <input id="color-hex-input" type="text" value="#1e293b" maxlength="7" spellcheck="false" aria-label="HEXカラーコード" title="HEXコード入力" class="w-[64px] bg-transparent border border-transparent focus:border-[var(--accent)] rounded px-1 py-0.5 text-[11px] font-mono uppercase outline-none text-right transition" style="color: var(--text-sub);" />
+          </div>
+        </div>
+
+        <!-- Hue Ring + Inscribed SV Triangle -->
+        <div class="surface-card hidden md:flex flex-col items-center border rounded-xl p-2.5">
+          <div class="relative w-[168px] h-[168px]">
+            <canvas id="tri-wheel" width="168" height="168" class="block rounded-full cursor-crosshair"></canvas>
+            <div id="hue-cursor" class="picker-cursor" style="left: 84px; top: 10px;"></div>
+            <div id="sv-cursor" class="picker-cursor" style="left: 84px; top: 84px;"></div>
+          </div>
+        </div>
+
+        <!-- Quick Swatches (keys 1-6) -->
+        <div class="flex items-center md:justify-between gap-1.5" id="color-swatches">
+          <button type="button" data-color="#1e293b" title="黒 (1)" class="color-swatch active w-6 h-6 rounded-full bg-slate-800 border border-slate-400/50 transition"></button>
+          <button type="button" data-color="#ef4444" title="赤 (2)" class="color-swatch w-6 h-6 rounded-full bg-red-500 border border-slate-400/30 transition"></button>
+          <button type="button" data-color="#2563eb" title="青 (3)" class="color-swatch w-6 h-6 rounded-full bg-blue-600 border border-slate-400/30 transition"></button>
+          <button type="button" data-color="#16a34a" title="緑 (4)" class="color-swatch w-6 h-6 rounded-full bg-green-600 border border-slate-400/30 transition"></button>
+          <button type="button" data-color="#f59e0b" title="オレンジ (5)" class="color-swatch w-6 h-6 rounded-full bg-amber-500 border border-slate-400/30 transition"></button>
+          <button type="button" data-color="#9333ea" title="紫 (6)" class="color-swatch w-6 h-6 rounded-full bg-purple-600 border border-slate-400/30 transition"></button>
+        </div>
+      </section>
+
+      <div class="ui-divider hidden md:block h-px"></div>
+
+      <!-- Context-Aware Properties Section -->
+      <section class="shrink-0">
+        <!-- Stroke Width Controls -->
+        <div id="stroke-options" class="flex md:flex-col gap-2">
+          <div class="surface-card border rounded-xl p-2.5 md:p-3 flex flex-row md:flex-col items-center md:items-stretch gap-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <div class="surface-bar w-7 h-7 rounded-md border flex items-center justify-center shrink-0" title="太さプレビュー">
+                  <div id="stroke-preview-dot" class="rounded-full transition-all duration-75" style="width: 5px; height: 5px; background-color: #1e293b;"></div>
+                </div>
+                <span class="text-xs font-semibold hidden md:inline" style="color: var(--text-sub);">太さ</span>
+              </div>
+              <span id="stroke-width-label" class="text-xs font-bold tabular-nums" style="color: var(--accent-text);">5px</span>
+            </div>
+
+            <div class="w-36 md:w-full flex items-center py-0.5">
+              <div id="stroke-slider" role="slider" tabindex="0" aria-label="線の太さ" aria-valuemin="1" aria-valuemax="32" aria-valuenow="5" title="線の太さ ([ / ])" class="custom-slider relative w-full h-6 flex items-center cursor-pointer select-none touch-none">
+                <div class="custom-slider-track w-full h-1 rounded-full overflow-hidden relative">
+                  <div id="stroke-slider-fill" class="h-full rounded-full" style="width: 12.9%; background-color: var(--accent);"></div>
+                </div>
+                <div id="stroke-slider-thumb" class="custom-slider-thumb" style="left: 12.9%;"></div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1">
+              <button type="button" data-preset-width="2" class="preset-chip flex-1 py-1 px-2 rounded-md border text-[11px] font-medium transition">細</button>
+              <button type="button" data-preset-width="5" class="preset-chip active flex-1 py-1 px-2 rounded-md border text-[11px] font-medium transition">中</button>
+              <button type="button" data-preset-width="12" class="preset-chip flex-1 py-1 px-2 rounded-md border text-[11px] font-medium transition">太</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TextBox Style Controls -->
+        <div id="textbox-options" class="surface-card hidden md:flex-col gap-2 border rounded-xl p-2.5">
+          <div class="text-[11px] font-bold uppercase tracking-wider hidden md:block" style="color: var(--text-muted);">テキスト設定</div>
+          <div class="flex items-center gap-1">
+            <span class="text-[11px] font-medium mr-1" style="color: var(--text-muted);">枠:</span>
+            <button type="button" data-tbstyle="plain" class="style-chip active flex-1 px-2 py-1 rounded-md border text-[11px] transition">なし</button>
+            <button type="button" data-tbstyle="box" class="style-chip flex-1 px-2 py-1 rounded-md border text-[11px] transition">枠線</button>
+            <button type="button" data-tbstyle="badge" class="style-chip flex-1 px-2 py-1 rounded-md border text-[11px] transition">付箋</button>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button id="tb-font-dec" type="button" title="文字を小さく ([)" class="ui-btn w-7 h-7 rounded-lg border text-xs font-bold flex items-center justify-center shrink-0">-</button>
+            <div class="custom-dropdown relative flex-1" id="tb-fontsize-dropdown" data-value="24">
+              <button id="tb-fontsize-btn" type="button" title="文字サイズ" aria-haspopup="listbox" aria-expanded="false" class="custom-dropdown-btn w-full flex items-center justify-between gap-1">
+                <span id="tb-fontsize-label">24px</span>
+                <svg class="w-3.5 h-3.5 shrink-0 opacity-70 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+              </button>
+              <div id="tb-fontsize-menu" role="listbox" class="custom-dropdown-menu hidden max-h-48 overflow-y-auto">
+                <button type="button" role="option" data-value="14" class="custom-dropdown-item">14px</button>
+                <button type="button" role="option" data-value="18" class="custom-dropdown-item">18px</button>
+                <button type="button" role="option" data-value="24" class="custom-dropdown-item active">24px</button>
+                <button type="button" role="option" data-value="32" class="custom-dropdown-item">32px</button>
+                <button type="button" role="option" data-value="44" class="custom-dropdown-item">44px</button>
+                <button type="button" role="option" data-value="60" class="custom-dropdown-item">60px</button>
+              </div>
+            </div>
+            <button id="tb-font-inc" type="button" title="文字を大きく (])" class="ui-btn w-7 h-7 rounded-lg border text-xs font-bold flex items-center justify-center shrink-0">+</button>
+          </div>
+        </div>
+
+        <!-- Image Selection Controls -->
+        <div id="image-options" class="hidden md:flex-col gap-2 border rounded-xl p-2.5 text-[11px] font-medium" style="background-color: var(--accent-soft); border-color: var(--accent); color: var(--accent-text);">
+          <div>画像選択中：ドラッグで移動・四隅で拡大縮小</div>
+          <button id="btn-img-delete" type="button" class="px-2.5 py-1 rounded-lg bg-red-500 hover:bg-red-600 text-white font-semibold transition">選択画像を削除</button>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Main Canvas Workspace -->
+    <main id="workspace" class="flex-1 workspace-bg relative flex items-center justify-center p-2 sm:p-4 overflow-hidden">
+      <div id="canvas-frame" class="relative bg-white rounded-xl shadow-lg border overflow-hidden flex items-center justify-center max-w-full max-h-full" style="border-color: var(--border);">
+        <div id="image-layer" class="absolute inset-0 pointer-events-none overflow-hidden z-10"></div>
+        <canvas id="draw-canvas" width="1200" height="800" class="relative block max-w-full max-h-full cursor-crosshair z-20"></canvas>
+        <canvas id="grid-canvas" width="1200" height="800" class="pointer-events-none absolute inset-0 w-full h-full hidden z-20"></canvas>
+        <canvas id="preview-canvas" width="1200" height="800" class="pointer-events-none absolute inset-0 w-full h-full z-20"></canvas>
+        <div id="textbox-layer" class="absolute inset-0 pointer-events-none overflow-hidden z-30"></div>
+      </div>
+
+      <!-- Floating Hint -->
+      <div id="start-hint" class="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 bg-zinc-900/80 backdrop-blur-sm text-white text-xs px-3.5 py-1.5 rounded-full shadow transition-opacity duration-300 whitespace-nowrap">
+        描く(P) ・ 矢印(A) ・ 文字(T) ・ 画像貼付(Ctrl+V) ・ 移動(V) ・ コピー(Ctrl+C)
+      </div>
+    </main>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="pointer-events-none fixed bottom-5 right-5 z-50 translate-y-4 opacity-0 transition-all duration-200 bg-zinc-900 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-xl shadow-xl flex items-center gap-2 border border-zinc-700">
+    <span id="toast-icon"></span>
+    <span id="toast-msg"></span>
+  </div>
+
+  <!-- Fallback Copy Modal -->
+  <div id="fallback-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="surface-bar rounded-2xl max-w-md w-full p-5 shadow-2xl border">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-sm font-bold">画像を右クリックでコピー</h2>
+        <button id="close-modal" type="button" class="p-1 rounded-lg" style="color: var(--text-muted);">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <p class="text-xs mb-3" style="color: var(--text-sub);">この環境ではクリップボードへの直接書き込みが制限されています。下の画像を<strong>右クリック →「画像をコピー」</strong>するか、PNGとして保存してください。</p>
+      <div class="surface-card border rounded-lg overflow-hidden mb-4 max-h-60 flex items-center justify-center">
+        <img id="fallback-img" alt="描いたイラストのプレビュー" class="max-w-full max-h-60 object-contain" />
+      </div>
+      <div class="flex justify-end gap-2">
+        <button id="modal-download" type="button" class="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">PNGをダウンロード</button>
+        <button id="modal-close-btn" type="button" class="ui-btn px-3.5 py-2 rounded-lg border text-xs font-medium">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shortcuts Help Modal -->
+  <div id="shortcuts-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="surface-bar rounded-2xl max-w-lg w-full p-5 shadow-2xl border">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-sm font-bold">キーボードショートカット一覧</h2>
+        <button id="close-shortcuts" type="button" class="p-1 rounded-lg" style="color: var(--text-muted);">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs" style="color: var(--text-sub);">
+        <div class="space-y-1.5">
+          <div class="font-semibold border-b pb-1" style="color: var(--text-main); border-color: var(--border);">ツール切替</div>
+          <div class="flex justify-between"><span>選択・移動・サイズ調整</span><kbd>V</kbd></div>
+          <div class="flex justify-between"><span>ペン</span><kbd>P</kbd></div>
+          <div class="flex justify-between"><span>蛍光マーカー</span><kbd>M</kbd></div>
+          <div class="flex justify-between"><span>矢印（Shiftで水平/垂直）</span><kbd>A</kbd></div>
+          <div class="flex justify-between"><span>四角形（Shiftで正方形）</span><kbd>R</kbd></div>
+          <div class="flex justify-between"><span>円（Shiftで正円）</span><kbd>O</kbd></div>
+          <div class="flex justify-between"><span>テキストボックス</span><kbd>T</kbd></div>
+          <div class="flex justify-between"><span>消しゴム</span><kbd>E</kbd></div>
+        </div>
+        <div class="space-y-1.5">
+          <div class="font-semibold border-b pb-1" style="color: var(--text-main); border-color: var(--border);">編集・サイズ・コピー</div>
+          <div class="flex justify-between"><span>PNG画像コピー</span><span><kbd>Ctrl</kbd>+<kbd>C</kbd></span></div>
+          <div class="flex justify-between"><span>画像を貼り付け</span><span><kbd>Ctrl</kbd>+<kbd>V</kbd></span></div>
+          <div class="flex justify-between"><span>元に戻す / やり直す</span><span><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Y</kbd></span></div>
+          <div class="flex justify-between"><span>太さ / 文字サイズ変更</span><span><kbd>[</kbd> / <kbd>]</kbd></span></div>
+          <div class="flex justify-between"><span>カラー切替</span><span><kbd>1</kbd> 〜 <kbd>6</kbd></span></div>
+          <div class="flex justify-between"><span>方眼グリッド切替</span><kbd>G</kbd></div>
+          <div class="flex justify-between"><span>選択中の画像/文字を削除</span><kbd>Del</kbd></div>
+          <div class="flex justify-between"><span>テキスト確定 / 選択解除</span><kbd>Esc</kbd></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const workspace = document.getElementById('workspace');
+      const canvasFrame = document.getElementById('canvas-frame');
+      const imageLayer = document.getElementById('image-layer');
+      const drawCanvas = document.getElementById('draw-canvas');
+      const previewCanvas = document.getElementById('preview-canvas');
+      const gridCanvas = document.getElementById('grid-canvas');
+      const textboxLayer = document.getElementById('textbox-layer');
+      const ctx = drawCanvas.getContext('2d', { willReadFrequently: true });
+      const pCtx = previewCanvas.getContext('2d');
+      const gCtx = gridCanvas.getContext('2d');
+
+      const btnNew = document.getElementById('btn-new');
+      const btnUndo = document.getElementById('btn-undo');
+      const btnRedo = document.getElementById('btn-redo');
+      const btnPaste = document.getElementById('btn-paste');
+      const imageFileInput = document.getElementById('image-file-input');
+      const btnClear = document.getElementById('btn-clear');
+      const btnGrid = document.getElementById('btn-grid');
+      const btnTheme = document.getElementById('btn-theme');
+      const themeIconMoon = document.getElementById('theme-icon-moon');
+      const themeIconSun = document.getElementById('theme-icon-sun');
+      const btnCopy = document.getElementById('btn-copy');
+      const btnDownload = document.getElementById('btn-download');
+      const btnShortcuts = document.getElementById('btn-shortcuts');
+      const copyBtnText = document.getElementById('copy-btn-text');
+      const ratioDropdown = document.getElementById('canvas-ratio-dropdown');
+      const ratioBtn = document.getElementById('canvas-ratio-btn');
+      const ratioLabel = document.getElementById('canvas-ratio-label');
+      const ratioMenu = document.getElementById('canvas-ratio-menu');
+      const strokeSlider = document.getElementById('stroke-slider');
+      const strokeSliderFill = document.getElementById('stroke-slider-fill');
+      const strokeSliderThumb = document.getElementById('stroke-slider-thumb');
+      const strokeLabel = document.getElementById('stroke-width-label');
+      const strokePreviewDot = document.getElementById('stroke-preview-dot');
+      const activeColorChip = document.getElementById('active-color-chip');
+      const colorHexInput = document.getElementById('color-hex-input');
+      const startHint = document.getElementById('start-hint');
+
+      const triWheelCanvas = document.getElementById('tri-wheel');
+      const hueCursor = document.getElementById('hue-cursor');
+      const svCursor = document.getElementById('sv-cursor');
+
+      const strokeOptions = document.getElementById('stroke-options');
+      const textboxOptions = document.getElementById('textbox-options');
+      const imageOptions = document.getElementById('image-options');
+      const btnImgDelete = document.getElementById('btn-img-delete');
+      const tbFontSizeDropdown = document.getElementById('tb-fontsize-dropdown');
+      const tbFontSizeBtn = document.getElementById('tb-fontsize-btn');
+      const tbFontSizeLabel = document.getElementById('tb-fontsize-label');
+      const tbFontSizeMenu = document.getElementById('tb-fontsize-menu');
+      const tbFontDec = document.getElementById('tb-font-dec');
+      const tbFontInc = document.getElementById('tb-font-inc');
+      const tbStyleBtns = document.querySelectorAll('[data-tbstyle]');
+      const presetWidthBtns = document.querySelectorAll('[data-preset-width]');
+
+      const toast = document.getElementById('toast');
+      const toastMsg = document.getElementById('toast-msg');
+      const toastIcon = document.getElementById('toast-icon');
+
+      const fallbackModal = document.getElementById('fallback-modal');
+      const fallbackImg = document.getElementById('fallback-img');
+      const closeModal = document.getElementById('close-modal');
+      const modalCloseBtn = document.getElementById('modal-close-btn');
+      const modalDownload = document.getElementById('modal-download');
+
+      const shortcutsModal = document.getElementById('shortcuts-modal');
+      const closeShortcuts = document.getElementById('close-shortcuts');
+
+      const state = {
+        tool: 'pen',
+        color: '#1e293b',
+        hsv: { h: 215, s: 0.49, v: 0.23 },
+        strokeWidth: 5,
+        showGrid: false,
+        darkMode: false,
+        isDrawing: false,
+        startX: 0,
+        startY: 0,
+        lastX: 0,
+        lastY: 0,
+        history: [],
+        historyIndex: -1,
+        maxHistory: 35,
+        hasDrawn: false,
+        images: [],
+        selectedImageId: null,
+        nextImgId: 1,
+        textBoxes: [],
+        selectedTextBoxId: null,
+        editingTextBoxId: null,
+        tbDefaultStyle: 'plain',
+        tbDefaultFontSize: 24,
+        nextTbId: 1
+      };
+
+      function applyTheme(isDark) {
+        state.darkMode = isDark;
+        document.documentElement.classList.toggle('dark', isDark);
+        themeIconMoon.classList.toggle('hidden', isDark);
+        themeIconSun.classList.toggle('hidden', !isDark);
+        try {
+          localStorage.setItem('rakugaki_dark', isDark ? '1' : '0');
+        } catch (e) {}
+      }
+      btnTheme.addEventListener('click', () => applyTheme(!state.darkMode));
+      try {
+        if (localStorage.getItem('rakugaki_dark') === '1') applyTheme(true);
+      } catch (e) {}
+
+      function cloneImages(list) {
+        return list.map(im => ({ ...im }));
+      }
+      function cloneTextBoxes(list) {
+        return list.map(tb => ({ ...tb }));
+      }
+
+      function hexToRgba(hex, alpha) {
+        const clean = hex.replace('#', '');
+        const full = clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean;
+        const num = parseInt(full, 16);
+        return `rgba(${(num >> 16) & 255}, ${(num >> 8) & 255}, ${num & 255}, ${alpha})`;
+      }
+
+      function hsvToRgb(h, s, v) {
+        const c = v * s;
+        const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+        const m = v - c;
+        let r = 0, g = 0, b = 0;
+        if (h < 60) { r = c; g = x; }
+        else if (h < 120) { r = x; g = c; }
+        else if (h < 180) { g = c; b = x; }
+        else if (h < 240) { g = x; b = c; }
+        else if (h < 300) { r = x; b = c; }
+        else { r = c; b = x; }
+        return {
+          r: Math.round((r + m) * 255),
+          g: Math.round((g + m) * 255),
+          b: Math.round((b + m) * 255)
+        };
+      }
+
+      function hsvToHex(h, s, v) {
+        const { r, g, b } = hsvToRgb(h, s, v);
+        const toHex = n => n.toString(16).padStart(2, '0');
+        return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+      }
+
+      function hexToHsv(hex) {
+        const clean = hex.replace('#', '');
+        const r = parseInt(clean.slice(0, 2), 16) / 255;
+        const g = parseInt(clean.slice(2, 4), 16) / 255;
+        const b = parseInt(clean.slice(4, 6), 16) / 255;
+        const max = Math.max(r, g, b), min = Math.min(r, g, b);
+        const d = max - min;
+        let h = 0;
+        if (d !== 0) {
+          if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
+          else if (max === g) h = ((b - r) / d + 2) * 60;
+          else h = ((r - g) / d + 4) * 60;
+        }
+        const s = max === 0 ? 0 : d / max;
+        return { h, s, v: max };
+      }
+
+      // Hue Ring + Inscribed SV Triangle Geometry
+      const WHEEL_SIZE = 168;
+      const CX = WHEEL_SIZE / 2;
+      const RING_OUTER = 82;
+      const RING_INNER = 64;
+      const TRI_R = 61;
+
+      function getTriangleVertices(hue) {
+        const a0 = (hue * Math.PI) / 180;
+        const a1 = ((hue + 120) * Math.PI) / 180;
+        const a2 = ((hue + 240) * Math.PI) / 180;
+        return {
+          C: { x: CX + Math.cos(a0) * TRI_R, y: CX + Math.sin(a0) * TRI_R },
+          W: { x: CX + Math.cos(a1) * TRI_R, y: CX + Math.sin(a1) * TRI_R },
+          B: { x: CX + Math.cos(a2) * TRI_R, y: CX + Math.sin(a2) * TRI_R }
+        };
+      }
+
+      function renderTriangleWheel() {
+        const wCtx = triWheelCanvas.getContext('2d');
+        const imgData = wCtx.createImageData(WHEEL_SIZE, WHEEL_SIZE);
+        const data = imgData.data;
+
+        const { C, W, B } = getTriangleVertices(state.hsv.h);
+        const pure = hsvToRgb(state.hsv.h, 1, 1);
+
+        // Precompute barycentric denominator
+        const denom = (W.y - B.y) * (C.x - B.x) + (B.x - W.x) * (C.y - B.y);
+
+        for (let y = 0; y < WHEEL_SIZE; y++) {
+          for (let x = 0; x < WHEEL_SIZE; x++) {
+            const dx = x - CX;
+            const dy = y - CX;
+            const dist = Math.hypot(dx, dy);
+            const idx = (y * WHEEL_SIZE + x) * 4;
+
+            if (dist >= RING_INNER && dist <= RING_OUTER) {
+              const hue = ((Math.atan2(dy, dx) * 180 / Math.PI) + 360) % 360;
+              const { r, g, b } = hsvToRgb(hue, 1, 1);
+              data[idx] = r;
+              data[idx + 1] = g;
+              data[idx + 2] = b;
+              data[idx + 3] = 255;
+            } else if (dist < RING_INNER) {
+              const wC = ((W.y - B.y) * (x - B.x) + (B.x - W.x) * (y - B.y)) / denom;
+              const wW = ((B.y - C.y) * (x - B.x) + (C.x - B.x) * (y - B.y)) / denom;
+              const wB = 1 - wC - wW;
+              if (wC >= -0.01 && wW >= -0.01 && wB >= -0.01) {
+                const cC = Math.max(0, wC);
+                const cW = Math.max(0, wW);
+                const cB = Math.max(0, wB);
+                const sum = cC + cW + cB || 1;
+                data[idx] = Math.round((cC * pure.r + cW * 255) / sum);
+                data[idx + 1] = Math.round((cC * pure.g + cW * 255) / sum);
+                data[idx + 2] = Math.round((cC * pure.b + cW * 255) / sum);
+                data[idx + 3] = 255;
+              }
+            }
+          }
+        }
+        wCtx.putImageData(imgData, 0, 0);
+      }
+
+      function updateColorUI(hex) {
+        activeColorChip.style.backgroundColor = hex;
+        if (document.activeElement !== colorHexInput) {
+          colorHexInput.value = hex.toLowerCase();
+        }
+        strokePreviewDot.style.backgroundColor = hex;
+
+        const { h, s, v } = state.hsv;
+        const ringMidR = (RING_OUTER + RING_INNER) / 2;
+        const rad = (h * Math.PI) / 180;
+        hueCursor.style.left = (CX + Math.cos(rad) * ringMidR) + 'px';
+        hueCursor.style.top = (CX + Math.sin(rad) * ringMidR) + 'px';
+        hueCursor.style.backgroundColor = hsvToHex(h, 1, 1);
+
+        // Barycentric position inside triangle: wC = s*v, wW = v*(1-s), wB = 1-v
+        const { C, W, B } = getTriangleVertices(h);
+        const wC = s * v;
+        const wW = v * (1 - s);
+        const wB = 1 - v;
+        svCursor.style.left = (wC * C.x + wW * W.x + wB * B.x) + 'px';
+        svCursor.style.top = (wC * C.y + wW * W.y + wB * B.y) + 'px';
+        svCursor.style.backgroundColor = hex;
+      }
+
+      function pickTrianglePoint(x, y) {
+        const { C, W, B } = getTriangleVertices(state.hsv.h);
+        const denom = (W.y - B.y) * (C.x - B.x) + (B.x - W.x) * (C.y - B.y);
+        let wC = ((W.y - B.y) * (x - B.x) + (B.x - W.x) * (y - B.y)) / denom;
+        let wW = ((B.y - C.y) * (x - B.x) + (C.x - B.x) * (y - B.y)) / denom;
+        let wB = 1 - wC - wW;
+
+        wC = Math.max(0, wC);
+        wW = Math.max(0, wW);
+        wB = Math.max(0, wB);
+        const sum = wC + wW + wB || 1;
+        wC /= sum;
+        wW /= sum;
+        wB /= sum;
+
+        const v = Math.max(0, Math.min(1, wC + wW));
+        const s = v < 0.001 ? 0 : Math.max(0, Math.min(1, wC / v));
+        state.hsv.s = s;
+        state.hsv.v = v;
+
+        const hex = hsvToHex(state.hsv.h, s, v);
+        swatches.forEach(sw => sw.classList.remove('active'));
+        applyColorChange(hex);
+        updateColorUI(hex);
+      }
+
+      triWheelCanvas.addEventListener('pointerdown', (e) => {
+        const rect = triWheelCanvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        const dist = Math.hypot(x - CX, y - CX);
+        const mode = dist >= RING_INNER - 2 ? 'hue' : 'tri';
+
+        triWheelCanvas.setPointerCapture(e.pointerId);
+
+        const handleAt = (ev) => {
+          const r = triWheelCanvas.getBoundingClientRect();
+          const px = ev.clientX - r.left;
+          const py = ev.clientY - r.top;
+          if (mode === 'hue') {
+            state.hsv.h = ((Math.atan2(py - CX, px - CX) * 180 / Math.PI) + 360) % 360;
+            renderTriangleWheel();
+            const hex = hsvToHex(state.hsv.h, state.hsv.s, state.hsv.v);
+            swatches.forEach(sw => sw.classList.remove('active'));
+            applyColorChange(hex);
+            updateColorUI(hex);
+          } else {
+            pickTrianglePoint(px, py);
+          }
+        };
+
+        handleAt(e);
+        const onMove = (moveEv) => handleAt(moveEv);
+        const onUp = () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+        };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+      });
+
+      function clearDrawingLayer() {
+        ctx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
+      }
+
+      function drawGrid() {
+        gCtx.clearRect(0, 0, gridCanvas.width, gridCanvas.height);
+        const step = 40;
+        gCtx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+        gCtx.lineWidth = 1;
+        gCtx.beginPath();
+        for (let x = step; x < gridCanvas.width; x += step) {
+          gCtx.moveTo(x + 0.5, 0);
+          gCtx.lineTo(x + 0.5, gridCanvas.height);
+        }
+        for (let y = step; y < gridCanvas.height; y += step) {
+          gCtx.moveTo(0, y + 0.5);
+          gCtx.lineTo(gridCanvas.width, y + 0.5);
+        }
+        gCtx.stroke();
+      }
+
+      function fitCanvasFrame() {
+        const padX = window.innerWidth < 640 ? 16 : 32;
+        const padY = window.innerWidth < 640 ? 16 : 32;
+        const availW = Math.max(200, workspace.clientWidth - padX);
+        const availH = Math.max(180, workspace.clientHeight - padY);
+        const ratio = drawCanvas.width / drawCanvas.height;
+
+        let displayW = availW;
+        let displayH = displayW / ratio;
+        if (displayH > availH) {
+          displayH = availH;
+          displayW = displayH * ratio;
+        }
+
+        canvasFrame.style.width = Math.floor(displayW) + 'px';
+        canvasFrame.style.height = Math.floor(displayH) + 'px';
+        drawCanvas.style.width = '100%';
+        drawCanvas.style.height = '100%';
+        renderImages();
+        renderTextBoxes();
+      }
+
+      function saveHistory() {
+        const snapshot = {
+          imageData: ctx.getImageData(0, 0, drawCanvas.width, drawCanvas.height),
+          images: cloneImages(state.images),
+          textBoxes: cloneTextBoxes(state.textBoxes)
+        };
+        state.history = state.history.slice(0, state.historyIndex + 1);
+        state.history.push(snapshot);
+        if (state.history.length > state.maxHistory) {
+          state.history.shift();
+        } else {
+          state.historyIndex++;
+        }
+        updateHistoryButtons();
+      }
+
+      function restoreSnapshot(snap) {
+        ctx.putImageData(snap.imageData, 0, 0);
+        state.images = cloneImages(snap.images);
+        state.textBoxes = cloneTextBoxes(snap.textBoxes);
+        state.selectedImageId = null;
+        state.selectedTextBoxId = null;
+        state.editingTextBoxId = null;
+        renderImages();
+        renderTextBoxes();
+        syncPropertiesBar();
+      }
+
+      function undo() {
+        if (state.historyIndex <= 0) return;
+        state.historyIndex--;
+        restoreSnapshot(state.history[state.historyIndex]);
+        updateHistoryButtons();
+      }
+
+      function redo() {
+        if (state.historyIndex >= state.history.length - 1) return;
+        state.historyIndex++;
+        restoreSnapshot(state.history[state.historyIndex]);
+        updateHistoryButtons();
+      }
+
+      function updateHistoryButtons() {
+        btnUndo.disabled = state.historyIndex <= 0;
+        btnRedo.disabled = state.historyIndex >= state.history.length - 1;
+      }
+
+      let toastTimer = null;
+      function showToast(message, type = 'success') {
+        clearTimeout(toastTimer);
+        toastMsg.textContent = message;
+        if (type === 'success') {
+          toastIcon.innerHTML = '<svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>';
+        } else {
+          toastIcon.innerHTML = '<svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M12 3l9 16H3L12 3z"/></svg>';
+        }
+        toast.classList.remove('opacity-0', 'translate-y-4');
+        toastTimer = setTimeout(() => {
+          toast.classList.add('opacity-0', 'translate-y-4');
+        }, 2600);
+      }
+
+      function getCanvasPoint(e) {
+        const rect = drawCanvas.getBoundingClientRect();
+        return {
+          x: (e.clientX - rect.left) * (drawCanvas.width / rect.width),
+          y: (e.clientY - rect.top) * (drawCanvas.height / rect.height)
+        };
+      }
+
+      function getDisplayScale() {
+        const w = canvasFrame.clientWidth || drawCanvas.width;
+        return w / drawCanvas.width;
+      }
+
+      function syncPropertiesBar() {
+        const selectedTb = state.textBoxes.find(tb => tb.id === state.selectedTextBoxId);
+        const selectedImg = state.images.find(im => im.id === state.selectedImageId);
+
+        const showText = state.tool === 'text' || !!selectedTb;
+        const showImg = !showText && !!selectedImg;
+        const showStroke = !showText && !showImg;
+
+        strokeOptions.classList.toggle('hidden', !showStroke);
+        strokeOptions.classList.toggle('flex', showStroke);
+
+        textboxOptions.classList.toggle('hidden', !showText);
+        textboxOptions.classList.toggle('flex', showText);
+
+        imageOptions.classList.toggle('hidden', !showImg);
+        imageOptions.classList.toggle('flex', showImg);
+
+        if (showText) {
+          const activeStyle = selectedTb ? selectedTb.style : state.tbDefaultStyle;
+          const activeSize = selectedTb ? selectedTb.fontSize : state.tbDefaultFontSize;
+          tbStyleBtns.forEach(btn => btn.classList.toggle('active', btn.dataset.tbstyle === activeStyle));
+          setDropdownValue(tbFontSizeDropdown, tbFontSizeLabel, tbFontSizeMenu, String(activeSize), activeSize + 'px');
+        }
+
+        const isSelectMode = state.tool === 'select';
+        drawCanvas.style.pointerEvents = isSelectMode ? 'none' : 'auto';
+        imageLayer.style.pointerEvents = isSelectMode ? 'auto' : 'none';
+      }
+
+      function closeAllDropdowns(exceptMenu = null) {
+        document.querySelectorAll('.custom-dropdown-menu').forEach(menu => {
+          if (menu !== exceptMenu) {
+            menu.classList.add('hidden');
+            const btn = menu.parentElement.querySelector('.custom-dropdown-btn');
+            if (btn) btn.setAttribute('aria-expanded', 'false');
+          }
+        });
+      }
+
+      function setDropdownValue(dropdownEl, labelEl, menuEl, value, fallbackText = null) {
+        dropdownEl.dataset.value = String(value);
+        let matchedText = fallbackText || String(value);
+        menuEl.querySelectorAll('.custom-dropdown-item').forEach(item => {
+          const isMatch = item.dataset.value === String(value);
+          item.classList.toggle('active', isMatch);
+          if (isMatch) matchedText = item.textContent;
+        });
+        labelEl.textContent = matchedText;
+      }
+
+      function initCustomDropdown(dropdownEl, btnEl, labelEl, menuEl, onChange) {
+        btnEl.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const isOpen = !menuEl.classList.contains('hidden');
+          closeAllDropdowns();
+          if (!isOpen) {
+            menuEl.classList.remove('hidden');
+            btnEl.setAttribute('aria-expanded', 'true');
+          }
+        });
+        menuEl.addEventListener('click', (e) => {
+          const item = e.target.closest('.custom-dropdown-item');
+          if (!item) return;
+          e.stopPropagation();
+          const val = item.dataset.value;
+          setDropdownValue(dropdownEl, labelEl, menuEl, val, item.textContent);
+          closeAllDropdowns();
+          onChange(val);
+        });
+      }
+
+      document.addEventListener('click', () => closeAllDropdowns());
+
+      function addPastedImageObject(img) {
+        if (!state.hasDrawn) {
+          state.hasDrawn = true;
+          startHint.classList.add('opacity-0');
+        }
+        const isFirstImage = state.images.length === 0;
+        const maxW = isFirstImage ? drawCanvas.width : drawCanvas.width * 0.75;
+        const maxH = isFirstImage ? drawCanvas.height : drawCanvas.height * 0.75;
+        const scale = isFirstImage
+          ? Math.min(maxW / img.width, maxH / img.height)
+          : Math.min(1, maxW / img.width, maxH / img.height);
+        const w = Math.max(80, Math.round(img.width * scale));
+        const h = Math.max(80, Math.round(img.height * scale));
+        const x = Math.round((drawCanvas.width - w) / 2);
+        const y = Math.round((drawCanvas.height - h) / 2);
+
+        const newImg = {
+          id: state.nextImgId++,
+          imgEl: img,
+          x,
+          y,
+          width: w,
+          height: h,
+          aspect: img.width / img.height
+        };
+        state.images.push(newImg);
+        state.selectedTextBoxId = null;
+        state.selectedImageId = newImg.id;
+        selectTool('select', true);
+        saveHistory();
+        renderImages();
+        syncPropertiesBar();
+        showToast('画像を配置しました！移動・拡大縮小後にペン等で描き込めます');
+      }
+
+      function loadImageFromBlob(blob) {
+        if (!blob) return;
+        const url = URL.createObjectURL(blob);
+        const img = new Image();
+        img.onload = () => addPastedImageObject(img);
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          showToast('画像の読み込みに失敗しました', 'warn');
+        };
+        img.src = url;
+      }
+
+      async function pasteImageFromClipboardOrPicker() {
+        try {
+          if (navigator.clipboard && navigator.clipboard.read) {
+            const items = await navigator.clipboard.read();
+            for (const item of items) {
+              const imgType = item.types.find(t => t.startsWith('image/'));
+              if (imgType) {
+                const blob = await item.getType(imgType);
+                loadImageFromBlob(blob);
+                return;
+              }
+            }
+            showToast('クリップボードに画像がないためファイルを選択してください', 'warn');
+          }
+        } catch (err) {}
+        imageFileInput.click();
+      }
+
+      btnPaste.addEventListener('click', pasteImageFromClipboardOrPicker);
+      imageFileInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (file) loadImageFromBlob(file);
+        imageFileInput.value = '';
+      });
+
+      window.addEventListener('paste', (e) => {
+        const tag = document.activeElement ? document.activeElement.tagName : '';
+        if (tag === 'TEXTAREA' || tag === 'INPUT') return;
+        const items = e.clipboardData && e.clipboardData.items;
+        if (!items) return;
+        for (const item of items) {
+          if (item.type && item.type.startsWith('image/')) {
+            e.preventDefault();
+            loadImageFromBlob(item.getAsFile());
+            return;
+          }
+        }
+      });
+
+      workspace.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        canvasFrame.classList.add('drag-over');
+      });
+      workspace.addEventListener('dragleave', (e) => {
+        if (e.target === workspace || !workspace.contains(e.relatedTarget)) {
+          canvasFrame.classList.remove('drag-over');
+        }
+      });
+      workspace.addEventListener('drop', (e) => {
+        e.preventDefault();
+        canvasFrame.classList.remove('drag-over');
+        const files = e.dataTransfer && e.dataTransfer.files;
+        if (!files || !files.length) return;
+        const imgFile = Array.from(files).find(f => f.type.startsWith('image/'));
+        if (imgFile) loadImageFromBlob(imgFile);
+        else showToast('画像ファイルをドロップしてください', 'warn');
+      });
+
+      function renderImages() {
+        const scale = getDisplayScale();
+        imageLayer.innerHTML = '';
+        const isSelectMode = state.tool === 'select';
+
+        state.images.forEach(im => {
+          const isSelected = im.id === state.selectedImageId && isSelectMode;
+          const el = document.createElement('div');
+          el.className = 'img-box-item';
+          if (isSelectMode) el.classList.add('interactive');
+          if (isSelected) el.classList.add('selected');
+
+          el.style.left = (im.x * scale) + 'px';
+          el.style.top = (im.y * scale) + 'px';
+          el.style.width = (im.width * scale) + 'px';
+          el.style.height = (im.height * scale) + 'px';
+
+          const imgNode = document.createElement('img');
+          imgNode.src = im.imgEl.src;
+          imgNode.draggable = false;
+          imgNode.className = 'w-full h-full object-fill pointer-events-none select-none';
+          el.appendChild(imgNode);
+
+          if (isSelected) {
+            const controls = document.createElement('div');
+            controls.className = 'obj-controls absolute -top-3 -right-2 z-30';
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.title = '画像を削除 (Del)';
+            delBtn.className = 'w-6 h-6 rounded-full bg-red-500 hover:bg-red-600 text-white text-xs font-bold flex items-center justify-center shadow';
+            delBtn.innerHTML = '&times;';
+            delBtn.addEventListener('pointerdown', ev => ev.stopPropagation());
+            delBtn.addEventListener('click', ev => {
+              ev.stopPropagation();
+              state.images = state.images.filter(item => item.id !== im.id);
+              state.selectedImageId = null;
+              saveHistory();
+              renderImages();
+              syncPropertiesBar();
+            });
+            controls.appendChild(delBtn);
+            el.appendChild(controls);
+
+            ['tl', 'tr', 'bl', 'br'].forEach(corner => {
+              const handle = document.createElement('div');
+              handle.className = `resize-handle-corner resize-handle-${corner}`;
+              handle.addEventListener('pointerdown', (ev) => {
+                ev.stopPropagation();
+                ev.preventDefault();
+                const startX = ev.clientX;
+                const curScale = getDisplayScale();
+                const origX = im.x, origY = im.y, origW = im.width, origH = im.height;
+
+                const onMove = (moveEv) => {
+                  const dx = (moveEv.clientX - startX) / curScale;
+                  const dirX = (corner === 'tl' || corner === 'bl') ? -1 : 1;
+                  const newW = Math.max(40, origW + dx * dirX);
+                  const newH = Math.max(40, Math.round(newW / im.aspect));
+                  if (corner === 'tl' || corner === 'bl') im.x = origX + (origW - newW);
+                  if (corner === 'tl' || corner === 'tr') im.y = origY + (origH - newH);
+                  im.width = Math.round(newW);
+                  im.height = newH;
+                  el.style.left = (im.x * curScale) + 'px';
+                  el.style.top = (im.y * curScale) + 'px';
+                  el.style.width = (im.width * curScale) + 'px';
+                  el.style.height = (im.height * curScale) + 'px';
+                };
+                const onUp = () => {
+                  window.removeEventListener('pointermove', onMove);
+                  window.removeEventListener('pointerup', onUp);
+                  saveHistory();
+                  renderImages();
+                };
+                window.addEventListener('pointermove', onMove);
+                window.addEventListener('pointerup', onUp);
+              });
+              el.appendChild(handle);
+            });
+          }
+
+          if (isSelectMode) {
+            el.addEventListener('pointerdown', (ev) => {
+              ev.stopPropagation();
+              state.selectedTextBoxId = null;
+              state.selectedImageId = im.id;
+              renderTextBoxes();
+              syncPropertiesBar();
+
+              const startX = ev.clientX;
+              const startY = ev.clientY;
+              const origX = im.x;
+              const origY = im.y;
+              const curScale = getDisplayScale();
+              let moved = false;
+
+              const onMove = (moveEv) => {
+                const dx = (moveEv.clientX - startX) / curScale;
+                const dy = (moveEv.clientY - startY) / curScale;
+                if (Math.abs(dx) > 2 || Math.abs(dy) > 2) moved = true;
+                im.x = origX + dx;
+                im.y = origY + dy;
+                el.style.left = (im.x * curScale) + 'px';
+                el.style.top = (im.y * curScale) + 'px';
+              };
+              const onUp = () => {
+                window.removeEventListener('pointermove', onMove);
+                window.removeEventListener('pointerup', onUp);
+                if (moved) saveHistory();
+                else renderImages();
+              };
+              window.addEventListener('pointermove', onMove);
+              window.addEventListener('pointerup', onUp);
+            });
+          }
+
+          imageLayer.appendChild(el);
+        });
+      }
+
+      imageLayer.addEventListener('pointerdown', (e) => {
+        if (e.target === imageLayer && state.tool === 'select') {
+          state.selectedImageId = null;
+          state.selectedTextBoxId = null;
+          renderImages();
+          renderTextBoxes();
+          syncPropertiesBar();
+        }
+      });
+
+      btnImgDelete.addEventListener('click', () => {
+        if (!state.selectedImageId) return;
+        state.images = state.images.filter(im => im.id !== state.selectedImageId);
+        state.selectedImageId = null;
+        saveHistory();
+        renderImages();
+        syncPropertiesBar();
+      });
+
+      function renderTextBoxes() {
+        const scale = getDisplayScale();
+        textboxLayer.innerHTML = '';
+
+        state.textBoxes.forEach(tb => {
+          const isSelected = tb.id === state.selectedTextBoxId;
+          const isEditing = tb.id === state.editingTextBoxId;
+
+          const el = document.createElement('div');
+          el.className = 'text-box-item pointer-events-auto rounded-lg flex flex-col';
+          if (isSelected) el.classList.add('selected');
+          if (isEditing) el.classList.add('editing');
+
+          el.style.left = (tb.x * scale) + 'px';
+          el.style.top = (tb.y * scale) + 'px';
+          el.style.width = Math.max(28, tb.width * scale) + 'px';
+          if (tb.height && tb.height > 0) {
+            el.style.minHeight = (tb.height * scale) + 'px';
+          }
+          const padX = Math.max(3, Math.min(12, tb.fontSize * 0.45) * scale);
+          const padY = Math.max(2, Math.min(9, tb.fontSize * 0.35) * scale);
+          el.style.padding = `${padY}px ${padX}px`;
+
+          if (tb.style === 'box') {
+            el.style.backgroundColor = 'rgba(255, 255, 255, 0.94)';
+            el.style.border = `${Math.max(1.5, 2.5 * scale)}px solid ${tb.color}`;
+            el.style.boxShadow = '0 2px 6px rgba(15, 23, 42, 0.08)';
+          } else if (tb.style === 'badge') {
+            el.style.backgroundColor = hexToRgba(tb.color, 0.14);
+            el.style.border = `${Math.max(1.5, 2 * scale)}px solid ${tb.color}`;
+          } else {
+            el.style.backgroundColor = isEditing ? 'rgba(255, 255, 255, 0.85)' : 'transparent';
+            el.style.border = isEditing ? '1px solid rgba(37, 99, 235, 0.4)' : '1px solid transparent';
+          }
+
+          const controls = document.createElement('div');
+          controls.className = 'obj-controls absolute -top-3 -right-2 items-center gap-1 z-30';
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.title = '削除 (Del)';
+          delBtn.className = 'w-5 h-5 rounded-full bg-red-500 hover:bg-red-600 text-white text-xs font-bold flex items-center justify-center shadow';
+          delBtn.innerHTML = '&times;';
+          delBtn.addEventListener('pointerdown', (ev) => ev.stopPropagation());
+          delBtn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            state.textBoxes = state.textBoxes.filter(item => item.id !== tb.id);
+            if (state.selectedTextBoxId === tb.id) state.selectedTextBoxId = null;
+            if (state.editingTextBoxId === tb.id) state.editingTextBoxId = null;
+            saveHistory();
+            renderTextBoxes();
+            syncPropertiesBar();
+          });
+          controls.appendChild(delBtn);
+          el.appendChild(controls);
+
+          if (isSelected || isEditing) {
+            const attachResize = (handleEl, mode) => {
+              handleEl.addEventListener('pointerdown', (ev) => {
+                ev.stopPropagation();
+                ev.preventDefault();
+                const startClientX = ev.clientX;
+                const startClientY = ev.clientY;
+                const curScale = getDisplayScale();
+                const startX = tb.x;
+                const startY = tb.y;
+                const startWidth = tb.width;
+                const startFontSize = tb.fontSize;
+                const hadExplicitHeight = !!(tb.height && tb.height > 0);
+                const startHeight = hadExplicitHeight ? tb.height : Math.round(el.getBoundingClientRect().height / curScale);
+
+                const onMove = (moveEv) => {
+                  const dx = (moveEv.clientX - startClientX) / curScale;
+                  const dy = (moveEv.clientY - startClientY) / curScale;
+
+                  if (mode === 'w') {
+                    tb.width = Math.max(36, Math.min(drawCanvas.width - tb.x - 10, Math.round(startWidth + dx)));
+                    el.style.width = (tb.width * curScale) + 'px';
+                  } else if (mode === 'h') {
+                    tb.height = Math.max(20, Math.min(drawCanvas.height - tb.y - 10, Math.round(startHeight + dy)));
+                    el.style.minHeight = (tb.height * curScale) + 'px';
+                  } else {
+                    const dirX = (mode === 'tl' || mode === 'bl') ? -1 : 1;
+                    const newW = Math.max(36, Math.min(drawCanvas.width - 20, Math.round(startWidth + dx * dirX)));
+                    const ratio = newW / startWidth;
+                    const newFont = Math.max(8, Math.min(120, Math.round(startFontSize * ratio)));
+                    tb.width = newW;
+                    tb.fontSize = newFont;
+                    if (hadExplicitHeight) {
+                      tb.height = Math.max(20, Math.round(startHeight * ratio));
+                      el.style.minHeight = (tb.height * curScale) + 'px';
+                    }
+                    if (mode === 'tl' || mode === 'bl') {
+                      tb.x = Math.max(0, startX + (startWidth - newW));
+                      el.style.left = (tb.x * curScale) + 'px';
+                    }
+                    if (mode === 'tl' || mode === 'tr') {
+                      const approxNewH = startHeight * ratio;
+                      tb.y = Math.max(0, startY + (startHeight - approxNewH));
+                      el.style.top = (tb.y * curScale) + 'px';
+                    }
+                    el.style.width = (tb.width * curScale) + 'px';
+                    const textTarget = el.querySelector('textarea, .tb-content-text');
+                    if (textTarget) {
+                      textTarget.style.fontSize = Math.max(7, tb.fontSize * curScale) + 'px';
+                      if (textTarget.tagName === 'TEXTAREA') {
+                        textTarget.style.height = 'auto';
+                        textTarget.style.height = textTarget.scrollHeight + 'px';
+                      }
+                    }
+                    syncPropertiesBar();
+                  }
+                };
+                const onUp = () => {
+                  window.removeEventListener('pointermove', onMove);
+                  window.removeEventListener('pointerup', onUp);
+                  saveHistory();
+                  renderTextBoxes();
+                  syncPropertiesBar();
+                };
+                window.addEventListener('pointermove', onMove);
+                window.addEventListener('pointerup', onUp);
+              });
+            };
+
+            const resizeRight = document.createElement('div');
+            resizeRight.className = 'resize-handle-r';
+            resizeRight.title = '横幅を調整（折り返し幅）';
+            attachResize(resizeRight, 'w');
+            el.appendChild(resizeRight);
+
+            const resizeBottom = document.createElement('div');
+            resizeBottom.className = 'resize-handle-b';
+            resizeBottom.title = '枠の高さを調整';
+            attachResize(resizeBottom, 'h');
+            el.appendChild(resizeBottom);
+
+            ['tl', 'tr', 'bl', 'br'].forEach(corner => {
+              const resizeCorner = document.createElement('div');
+              resizeCorner.className = `resize-handle-corner resize-handle-${corner}`;
+              resizeCorner.title = '角をドラッグで枠と文字サイズを拡大縮小';
+              attachResize(resizeCorner, corner);
+              el.appendChild(resizeCorner);
+            });
+          }
+
+          if (isEditing) {
+            const textarea = document.createElement('textarea');
+            textarea.value = tb.text;
+            textarea.placeholder = '入力 (Escで確定)';
+            textarea.style.color = tb.color;
+            textarea.style.fontSize = Math.max(7, tb.fontSize * scale) + 'px';
+            textarea.style.fontWeight = '600';
+            textarea.rows = Math.max(1, tb.text.split('\n').length);
+
+            const autoResize = () => {
+              textarea.style.height = 'auto';
+              textarea.style.height = textarea.scrollHeight + 'px';
+            };
+
+            textarea.addEventListener('input', () => {
+              tb.text = textarea.value;
+              autoResize();
+            });
+            textarea.addEventListener('pointerdown', (ev) => ev.stopPropagation());
+            textarea.addEventListener('keydown', (ev) => {
+              if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter') {
+                ev.preventDefault();
+                finishEditingTextBox();
+              } else if (ev.key === 'Escape') {
+                ev.preventDefault();
+                finishEditingTextBox();
+              }
+            });
+            textarea.addEventListener('blur', () => {
+              setTimeout(() => {
+                if (state.editingTextBoxId === tb.id) finishEditingTextBox();
+              }, 80);
+            });
+
+            el.appendChild(textarea);
+            textboxLayer.appendChild(el);
+            setTimeout(() => {
+              autoResize();
+              textarea.focus();
+            }, 0);
+          } else {
+            const content = document.createElement('div');
+            content.className = 'tb-content-text whitespace-pre-wrap break-words font-semibold';
+            content.style.color = tb.color;
+            content.style.fontSize = Math.max(7, tb.fontSize * scale) + 'px';
+            content.style.lineHeight = '1.4';
+            content.textContent = tb.text || '（ダブルクリックで入力）';
+            if (!tb.text) content.style.opacity = '0.45';
+            el.appendChild(content);
+
+            el.addEventListener('pointerdown', (ev) => {
+              ev.stopPropagation();
+              if (state.editingTextBoxId && state.editingTextBoxId !== tb.id) {
+                finishEditingTextBox();
+              }
+              state.selectedImageId = null;
+              state.selectedTextBoxId = tb.id;
+              renderImages();
+              syncPropertiesBar();
+
+              const startClientX = ev.clientX;
+              const startClientY = ev.clientY;
+              const origX = tb.x;
+              const origY = tb.y;
+              const curScale = getDisplayScale();
+              let moved = false;
+
+              const onMove = (moveEv) => {
+                const dx = (moveEv.clientX - startClientX) / curScale;
+                const dy = (moveEv.clientY - startClientY) / curScale;
+                if (Math.abs(dx) > 2 || Math.abs(dy) > 2) moved = true;
+                tb.x = Math.max(0, Math.min(drawCanvas.width - tb.width, origX + dx));
+                tb.y = Math.max(0, Math.min(drawCanvas.height - 20, origY + dy));
+                el.style.left = (tb.x * curScale) + 'px';
+                el.style.top = (tb.y * curScale) + 'px';
+              };
+              const onUp = () => {
+                window.removeEventListener('pointermove', onMove);
+                window.removeEventListener('pointerup', onUp);
+                if (moved) saveHistory();
+                else renderTextBoxes();
+              };
+              window.addEventListener('pointermove', onMove);
+              window.addEventListener('pointerup', onUp);
+            });
+
+            el.addEventListener('dblclick', (ev) => {
+              ev.stopPropagation();
+              state.selectedTextBoxId = tb.id;
+              state.editingTextBoxId = tb.id;
+              renderTextBoxes();
+              syncPropertiesBar();
+            });
+
+            textboxLayer.appendChild(el);
+          }
+        });
+      }
+
+      function finishEditingTextBox() {
+        if (!state.editingTextBoxId) return;
+        const tb = state.textBoxes.find(item => item.id === state.editingTextBoxId);
+        state.editingTextBoxId = null;
+        if (tb && !tb.text.trim()) {
+          state.textBoxes = state.textBoxes.filter(item => item.id !== tb.id);
+          if (state.selectedTextBoxId === tb.id) state.selectedTextBoxId = null;
+        }
+        saveHistory();
+        renderTextBoxes();
+        syncPropertiesBar();
+      }
+
+      function createTextBoxAt(x, y, width = 200) {
+        finishEditingTextBox();
+        const clampedW = Math.max(40, Math.min(width, drawCanvas.width - 20));
+        const clampedX = Math.max(10, Math.min(x, drawCanvas.width - clampedW - 10));
+        const clampedY = Math.max(10, Math.min(y - 20, drawCanvas.height - 60));
+        const newTb = {
+          id: state.nextTbId++,
+          x: clampedX,
+          y: clampedY,
+          width: clampedW,
+          height: 0,
+          text: '',
+          color: state.color,
+          fontSize: state.tbDefaultFontSize,
+          style: state.tbDefaultStyle
+        };
+        state.textBoxes.push(newTb);
+        state.selectedImageId = null;
+        state.selectedTextBoxId = newTb.id;
+        state.editingTextBoxId = newTb.id;
+        renderImages();
+        renderTextBoxes();
+        syncPropertiesBar();
+      }
+
+      function drawArrow(targetCtx, fromX, fromY, toX, toY, width, color) {
+        const headLen = Math.max(15, width * 3.5);
+        const angle = Math.atan2(toY - fromY, toX - fromX);
+        targetCtx.save();
+        targetCtx.strokeStyle = color;
+        targetCtx.fillStyle = color;
+        targetCtx.lineWidth = width;
+        targetCtx.lineCap = 'round';
+        targetCtx.lineJoin = 'round';
+
+        const lineEndX = toX - (headLen * 0.65) * Math.cos(angle);
+        const lineEndY = toY - (headLen * 0.65) * Math.sin(angle);
+
+        targetCtx.beginPath();
+        targetCtx.moveTo(fromX, fromY);
+        targetCtx.lineTo(lineEndX, lineEndY);
+        targetCtx.stroke();
+
+        targetCtx.beginPath();
+        targetCtx.moveTo(toX, toY);
+        targetCtx.lineTo(toX - headLen * Math.cos(angle - Math.PI / 6), toY - headLen * Math.sin(angle - Math.PI / 6));
+        targetCtx.lineTo(toX - headLen * Math.cos(angle + Math.PI / 6), toY - headLen * Math.sin(angle + Math.PI / 6));
+        targetCtx.closePath();
+        targetCtx.fill();
+        targetCtx.restore();
+      }
+
+      function constrainShapePoint(tool, x1, y1, x2, y2, shiftKey) {
+        if (!shiftKey) return { x: x2, y: y2 };
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        if (tool === 'arrow') {
+          const angle = Math.atan2(dy, dx);
+          const snapped = Math.round(angle / (Math.PI / 4)) * (Math.PI / 4);
+          const dist = Math.hypot(dx, dy);
+          return { x: x1 + Math.cos(snapped) * dist, y: y1 + Math.sin(snapped) * dist };
+        }
+        const side = Math.max(Math.abs(dx), Math.abs(dy));
+        return { x: x1 + Math.sign(dx || 1) * side, y: y1 + Math.sign(dy || 1) * side };
+      }
+
+      function drawShape(targetCtx, tool, x1, y1, x2, y2, width, color) {
+        targetCtx.save();
+        targetCtx.strokeStyle = color;
+        targetCtx.lineWidth = width;
+        targetCtx.lineCap = 'round';
+        targetCtx.lineJoin = 'round';
+
+        if (tool === 'rect') {
+          targetCtx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+        } else if (tool === 'circle') {
+          const rx = Math.abs(x2 - x1) / 2;
+          const ry = Math.abs(y2 - y1) / 2;
+          const cx = Math.min(x1, x2) + rx;
+          const cy = Math.min(y1, y2) + ry;
+          targetCtx.beginPath();
+          targetCtx.ellipse(cx, cy, Math.max(1, rx), Math.max(1, ry), 0, 0, Math.PI * 2);
+          targetCtx.stroke();
+        } else if (tool === 'arrow') {
+          drawArrow(targetCtx, x1, y1, x2, y2, width, color);
+        }
+        targetCtx.restore();
+      }
+
+      function drawTextBoxOnCanvas(targetCtx, tb) {
+        if (!tb.text.trim()) return;
+        targetCtx.save();
+        targetCtx.font = `600 ${tb.fontSize}px 'Inter', -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif`;
+        targetCtx.textBaseline = 'top';
+
+        const padX = Math.max(4, Math.min(12, tb.fontSize * 0.45));
+        const padY = Math.max(3, Math.min(9, tb.fontSize * 0.35));
+        const maxTextW = Math.max(16, tb.width - padX * 2);
+        const lineHeight = tb.fontSize * 1.4;
+
+        const wrappedLines = [];
+        tb.text.split('\n').forEach(rawLine => {
+          if (rawLine === '') {
+            wrappedLines.push('');
+            return;
+          }
+          let current = '';
+          for (const ch of rawLine) {
+            const test = current + ch;
+            if (targetCtx.measureText(test).width > maxTextW && current !== '') {
+              wrappedLines.push(current);
+              current = ch;
+            } else {
+              current = test;
+            }
+          }
+          if (current !== '') wrappedLines.push(current);
+        });
+
+        const contentH = wrappedLines.length * lineHeight + padY * 2;
+        const boxH = Math.max(contentH, tb.height || 0);
+        const r = 8;
+
+        if (tb.style === 'box' || tb.style === 'badge') {
+          targetCtx.beginPath();
+          targetCtx.roundRect(tb.x, tb.y, tb.width, boxH, r);
+          targetCtx.fillStyle = tb.style === 'box' ? 'rgba(255, 255, 255, 0.96)' : hexToRgba(tb.color, 0.14);
+          targetCtx.fill();
+          targetCtx.lineWidth = tb.style === 'box' ? 2.5 : 2;
+          targetCtx.strokeStyle = tb.color;
+          targetCtx.stroke();
+        }
+
+        targetCtx.fillStyle = tb.color;
+        wrappedLines.forEach((line, idx) => {
+          targetCtx.fillText(line, tb.x + padX, tb.y + padY + idx * lineHeight);
+        });
+        targetCtx.restore();
+      }
+
+      drawCanvas.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+
+        if (!state.hasDrawn) {
+          state.hasDrawn = true;
+          startHint.classList.add('opacity-0');
+        }
+
+        if (state.editingTextBoxId) {
+          finishEditingTextBox();
+          return;
+        }
+
+        if (state.selectedTextBoxId && state.tool !== 'text') {
+          state.selectedTextBoxId = null;
+          renderTextBoxes();
+          syncPropertiesBar();
+        }
+
+        if (state.tool === 'text') {
+          const pt = getCanvasPoint(e);
+          createTextBoxAt(pt.x, pt.y);
+          return;
+        }
+
+        drawCanvas.setPointerCapture(e.pointerId);
+        const pt = getCanvasPoint(e);
+        state.isDrawing = true;
+        state.startX = pt.x;
+        state.startY = pt.y;
+        state.lastX = pt.x;
+        state.lastY = pt.y;
+
+        if (state.tool === 'pen' || state.tool === 'eraser' || state.tool === 'marker') {
+          ctx.save();
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          if (state.tool === 'eraser') {
+            ctx.globalCompositeOperation = 'destination-out';
+            ctx.strokeStyle = 'rgba(0,0,0,1)';
+            ctx.lineWidth = state.strokeWidth * 2.5;
+          } else if (state.tool === 'marker') {
+            ctx.globalAlpha = 0.32;
+            ctx.strokeStyle = state.color;
+            ctx.lineWidth = Math.max(12, state.strokeWidth * 3);
+          } else {
+            ctx.strokeStyle = state.color;
+            ctx.lineWidth = state.strokeWidth;
+          }
+          ctx.beginPath();
+          ctx.moveTo(pt.x, pt.y);
+          ctx.lineTo(pt.x + 0.01, pt.y + 0.01);
+          ctx.stroke();
+          ctx.restore();
+        }
+      });
+
+      drawCanvas.addEventListener('pointermove', (e) => {
+        if (!state.isDrawing) return;
+        const pt = getCanvasPoint(e);
+
+        if (state.tool === 'pen' || state.tool === 'eraser' || state.tool === 'marker') {
+          ctx.save();
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          if (state.tool === 'eraser') {
+            ctx.globalCompositeOperation = 'destination-out';
+            ctx.strokeStyle = 'rgba(0,0,0,1)';
+            ctx.lineWidth = state.strokeWidth * 2.5;
+          } else if (state.tool === 'marker') {
+            ctx.globalAlpha = 0.32;
+            ctx.strokeStyle = state.color;
+            ctx.lineWidth = Math.max(12, state.strokeWidth * 3);
+          } else {
+            ctx.strokeStyle = state.color;
+            ctx.lineWidth = state.strokeWidth;
+          }
+          ctx.beginPath();
+          ctx.moveTo(state.lastX, state.lastY);
+          ctx.lineTo(pt.x, pt.y);
+          ctx.stroke();
+          ctx.restore();
+          state.lastX = pt.x;
+          state.lastY = pt.y;
+        } else if (state.tool === 'rect' || state.tool === 'circle' || state.tool === 'arrow') {
+          const endPt = constrainShapePoint(state.tool, state.startX, state.startY, pt.x, pt.y, e.shiftKey);
+          pCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+          drawShape(pCtx, state.tool, state.startX, state.startY, endPt.x, endPt.y, state.strokeWidth, state.color);
+        }
+      });
+
+      function finishStroke(e) {
+        if (!state.isDrawing) return;
+        state.isDrawing = false;
+        const pt = getCanvasPoint(e);
+
+        if (state.tool === 'rect' || state.tool === 'circle' || state.tool === 'arrow') {
+          pCtx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+          const endPt = constrainShapePoint(state.tool, state.startX, state.startY, pt.x, pt.y, e.shiftKey);
+          if (Math.hypot(endPt.x - state.startX, endPt.y - state.startY) > 2) {
+            drawShape(ctx, state.tool, state.startX, state.startY, endPt.x, endPt.y, state.strokeWidth, state.color);
+          }
+        }
+        saveHistory();
+      }
+
+      drawCanvas.addEventListener('pointerup', finishStroke);
+      drawCanvas.addEventListener('pointercancel', finishStroke);
+
+      const toolBtns = document.querySelectorAll('.tool-btn');
+      function selectTool(toolName, keepImageSelection = false) {
+        finishEditingTextBox();
+        if (toolName !== 'text') state.selectedTextBoxId = null;
+        if (!keepImageSelection && toolName !== 'select') state.selectedImageId = null;
+
+        state.tool = toolName;
+        toolBtns.forEach(btn => btn.classList.toggle('active', btn.dataset.tool === toolName));
+        drawCanvas.style.cursor = toolName === 'text' ? 'text' : toolName === 'select' ? 'default' : 'crosshair';
+        renderImages();
+        renderTextBoxes();
+        syncPropertiesBar();
+      }
+      toolBtns.forEach(btn => btn.addEventListener('click', () => selectTool(btn.dataset.tool)));
+
+      tbStyleBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const style = btn.dataset.tbstyle;
+          state.tbDefaultStyle = style;
+          const selected = state.textBoxes.find(tb => tb.id === state.selectedTextBoxId);
+          if (selected) {
+            selected.style = style;
+            saveHistory();
+            renderTextBoxes();
+          }
+          syncPropertiesBar();
+        });
+      });
+
+      function setTextBoxFontSize(newSize) {
+        const clamped = Math.max(8, Math.min(120, newSize));
+        state.tbDefaultFontSize = clamped;
+        const selected = state.textBoxes.find(tb => tb.id === state.selectedTextBoxId);
+        if (selected) {
+          selected.fontSize = clamped;
+          saveHistory();
+          renderTextBoxes();
+        }
+        syncPropertiesBar();
+      }
+
+      initCustomDropdown(tbFontSizeDropdown, tbFontSizeBtn, tbFontSizeLabel, tbFontSizeMenu, (val) => {
+        setTextBoxFontSize(parseInt(val, 10));
+      });
+      tbFontDec.addEventListener('click', () => {
+        const cur = (state.textBoxes.find(tb => tb.id === state.selectedTextBoxId)?.fontSize) || state.tbDefaultFontSize;
+        setTextBoxFontSize(cur - 4);
+      });
+      tbFontInc.addEventListener('click', () => {
+        const cur = (state.textBoxes.find(tb => tb.id === state.selectedTextBoxId)?.fontSize) || state.tbDefaultFontSize;
+        setTextBoxFontSize(cur + 4);
+      });
+
+      const swatches = document.querySelectorAll('.color-swatch');
+      function applyColorChange(color) {
+        state.color = color;
+        const selected = state.textBoxes.find(tb => tb.id === state.selectedTextBoxId);
+        if (selected) {
+          selected.color = color;
+          saveHistory();
+          renderTextBoxes();
+        } else if (state.tool === 'eraser' || state.tool === 'select') {
+          selectTool('pen');
+        }
+      }
+      function selectColor(color) {
+        swatches.forEach(s => s.classList.toggle('active', s.dataset.color.toLowerCase() === color.toLowerCase()));
+        state.hsv = hexToHsv(color);
+        renderTriangleWheel();
+        updateColorUI(color);
+        applyColorChange(color);
+      }
+      swatches.forEach(s => s.addEventListener('click', () => selectColor(s.dataset.color)));
+      colorHexInput.addEventListener('input', (e) => {
+        const raw = e.target.value.trim();
+        const normalized = raw.startsWith('#') ? raw : '#' + raw;
+        if (/^#[0-9a-fA-F]{6}$/.test(normalized)) {
+          swatches.forEach(s => s.classList.remove('active'));
+          state.hsv = hexToHsv(normalized);
+          renderTriangleWheel();
+          updateColorUI(normalized);
+          applyColorChange(normalized);
+        }
+      });
+      colorHexInput.addEventListener('blur', () => {
+        colorHexInput.value = state.color.toLowerCase();
+      });
+
+      function setStrokeWidth(val) {
+        const w = Math.max(1, Math.min(32, val));
+        state.strokeWidth = w;
+        const pct = ((w - 1) / 31) * 100;
+        strokeSliderFill.style.width = pct + '%';
+        strokeSliderThumb.style.left = pct + '%';
+        strokeSlider.setAttribute('aria-valuenow', String(w));
+        strokeLabel.textContent = w + 'px';
+        const dotSize = Math.max(3, Math.min(24, w));
+        strokePreviewDot.style.width = dotSize + 'px';
+        strokePreviewDot.style.height = dotSize + 'px';
+        presetWidthBtns.forEach(b => b.classList.toggle('active', Number(b.dataset.presetWidth) === w));
+      }
+
+      let isSlidingStroke = false;
+      function updateStrokeFromPointer(e) {
+        const rect = strokeSlider.getBoundingClientRect();
+        const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(1, rect.width)));
+        const val = Math.round(1 + ratio * 31);
+        setStrokeWidth(val);
+      }
+      strokeSlider.addEventListener('pointerdown', (e) => {
+        isSlidingStroke = true;
+        strokeSlider.setPointerCapture(e.pointerId);
+        updateStrokeFromPointer(e);
+      });
+      strokeSlider.addEventListener('pointermove', (e) => {
+        if (isSlidingStroke) updateStrokeFromPointer(e);
+      });
+      strokeSlider.addEventListener('pointerup', () => { isSlidingStroke = false; });
+      strokeSlider.addEventListener('pointercancel', () => { isSlidingStroke = false; });
+      strokeSlider.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
+          e.preventDefault();
+          setStrokeWidth(state.strokeWidth - 1);
+        } else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          setStrokeWidth(state.strokeWidth + 1);
+        }
+      });
+      presetWidthBtns.forEach(b => b.addEventListener('click', () => setStrokeWidth(parseInt(b.dataset.presetWidth, 10))));
+
+      function toggleGrid() {
+        state.showGrid = !state.showGrid;
+        gridCanvas.classList.toggle('hidden', !state.showGrid);
+        btnGrid.classList.toggle('active', state.showGrid);
+        if (state.showGrid) {
+          btnGrid.style.backgroundColor = 'var(--accent-soft)';
+          btnGrid.style.color = 'var(--accent-text)';
+          btnGrid.style.borderColor = 'var(--accent)';
+        } else {
+          btnGrid.style.backgroundColor = '';
+          btnGrid.style.color = '';
+          btnGrid.style.borderColor = '';
+        }
+      }
+      btnGrid.addEventListener('click', toggleGrid);
+
+      btnClear.addEventListener('click', () => {
+        finishEditingTextBox();
+        state.images = [];
+        state.textBoxes = [];
+        state.selectedImageId = null;
+        state.selectedTextBoxId = null;
+        clearDrawingLayer();
+        renderImages();
+        renderTextBoxes();
+        syncPropertiesBar();
+        saveHistory();
+        showToast('キャンバスをクリアしました');
+      });
+
+      btnNew.addEventListener('click', () => {
+        finishEditingTextBox();
+        state.images = [];
+        state.textBoxes = [];
+        state.selectedImageId = null;
+        state.selectedTextBoxId = null;
+        state.editingTextBoxId = null;
+        state.hasDrawn = false;
+        startHint.classList.remove('opacity-0');
+        clearDrawingLayer();
+        renderImages();
+        renderTextBoxes();
+        state.history = [];
+        state.historyIndex = -1;
+        saveHistory();
+        selectTool('pen');
+        showToast('新しいキャンバスを作成しました');
+      });
+
+      initCustomDropdown(ratioDropdown, ratioBtn, ratioLabel, ratioMenu, (val) => {
+        finishEditingTextBox();
+        const [w, h] = val.split('x').map(Number);
+        const offsetX = Math.floor((w - drawCanvas.width) / 2);
+        const offsetY = Math.floor((h - drawCanvas.height) / 2);
+
+        const tempCanvas = document.createElement('canvas');
+        tempCanvas.width = drawCanvas.width;
+        tempCanvas.height = drawCanvas.height;
+        tempCanvas.getContext('2d').drawImage(drawCanvas, 0, 0);
+
+        drawCanvas.width = w;
+        drawCanvas.height = h;
+        previewCanvas.width = w;
+        previewCanvas.height = h;
+        gridCanvas.width = w;
+        gridCanvas.height = h;
+
+        clearDrawingLayer();
+        ctx.drawImage(tempCanvas, offsetX, offsetY);
+        state.images.forEach(im => {
+          im.x += offsetX;
+          im.y += offsetY;
+        });
+        state.textBoxes.forEach(tb => {
+          tb.x = Math.max(0, Math.min(w - tb.width, tb.x + offsetX));
+          tb.y = Math.max(0, Math.min(h - 40, tb.y + offsetY));
+        });
+
+        drawGrid();
+        fitCanvasFrame();
+        state.history = [];
+        state.historyIndex = -1;
+        saveHistory();
+      });
+
+      function getExportCanvas() {
+        const out = document.createElement('canvas');
+        out.width = drawCanvas.width;
+        out.height = drawCanvas.height;
+        const oCtx = out.getContext('2d');
+        oCtx.fillStyle = '#ffffff';
+        oCtx.fillRect(0, 0, out.width, out.height);
+        state.images.forEach(im => oCtx.drawImage(im.imgEl, im.x, im.y, im.width, im.height));
+        oCtx.drawImage(drawCanvas, 0, 0);
+        if (state.showGrid) oCtx.drawImage(gridCanvas, 0, 0);
+        state.textBoxes.forEach(tb => drawTextBoxOnCanvas(oCtx, tb));
+        return out;
+      }
+
+      async function copyCanvasToClipboard() {
+        finishEditingTextBox();
+        const exportCanvas = getExportCanvas();
+        const dataUrl = exportCanvas.toDataURL('image/png');
+
+        try {
+          if (!navigator.clipboard || typeof ClipboardItem === 'undefined') {
+            throw new Error('ClipboardItem unsupported');
+          }
+          const blob = await new Promise((resolve, reject) => {
+            exportCanvas.toBlob(b => (b ? resolve(b) : reject(new Error('Blob failed'))), 'image/png');
+          });
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+
+          const prevText = copyBtnText.textContent;
+          copyBtnText.textContent = 'コピー完了!';
+          btnCopy.classList.remove('bg-blue-600', 'hover:bg-blue-700');
+          btnCopy.classList.add('bg-emerald-600', 'hover:bg-emerald-700');
+          showToast('クリップボードにコピーしました！AIに貼り付けできます');
+          setTimeout(() => {
+            copyBtnText.textContent = prevText;
+            btnCopy.classList.remove('bg-emerald-600', 'hover:bg-emerald-700');
+            btnCopy.classList.add('bg-blue-600', 'hover:bg-blue-700');
+          }, 1600);
+        } catch (err) {
+          fallbackImg.src = dataUrl;
+          fallbackModal.classList.remove('hidden');
+          showToast('右クリックでコピーするかPNGで保存してください', 'warn');
+        }
+      }
+
+      function downloadPng() {
+        finishEditingTextBox();
+        const exportCanvas = getExportCanvas();
+        const link = document.createElement('a');
+        const ts = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+        link.download = `rakugaki-${ts}.png`;
+        link.href = exportCanvas.toDataURL('image/png');
+        link.click();
+        showToast('PNG画像を保存しました');
+      }
+
+      btnCopy.addEventListener('click', copyCanvasToClipboard);
+      btnDownload.addEventListener('click', downloadPng);
+      modalDownload.addEventListener('click', downloadPng);
+      closeModal.addEventListener('click', () => fallbackModal.classList.add('hidden'));
+      modalCloseBtn.addEventListener('click', () => fallbackModal.classList.add('hidden'));
+      btnShortcuts.addEventListener('click', () => shortcutsModal.classList.remove('hidden'));
+      closeShortcuts.addEventListener('click', () => shortcutsModal.classList.add('hidden'));
+      shortcutsModal.addEventListener('click', (e) => {
+        if (e.target === shortcutsModal) shortcutsModal.classList.add('hidden');
+      });
+      btnUndo.addEventListener('click', undo);
+      btnRedo.addEventListener('click', redo);
+
+      window.addEventListener('keydown', (e) => {
+        const tag = document.activeElement ? document.activeElement.tagName : '';
+        if (tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT') return;
+
+        if (e.key === 'Escape') {
+          shortcutsModal.classList.add('hidden');
+          fallbackModal.classList.add('hidden');
+          state.selectedImageId = null;
+          state.selectedTextBoxId = null;
+          renderImages();
+          renderTextBoxes();
+          syncPropertiesBar();
+          return;
+        }
+
+        if ((e.key === 'Delete' || e.key === 'Backspace')) {
+          if (state.selectedTextBoxId) {
+            e.preventDefault();
+            state.textBoxes = state.textBoxes.filter(tb => tb.id !== state.selectedTextBoxId);
+            state.selectedTextBoxId = null;
+            saveHistory();
+            renderTextBoxes();
+            syncPropertiesBar();
+            return;
+          }
+          if (state.selectedImageId) {
+            e.preventDefault();
+            state.images = state.images.filter(im => im.id !== state.selectedImageId);
+            state.selectedImageId = null;
+            saveHistory();
+            renderImages();
+            syncPropertiesBar();
+            return;
+          }
+        }
+
+        const mod = e.ctrlKey || e.metaKey;
+        if (mod && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+          e.preventDefault();
+          undo();
+          return;
+        }
+        if ((mod && e.key.toLowerCase() === 'y') || (mod && e.shiftKey && e.key.toLowerCase() === 'z')) {
+          e.preventDefault();
+          redo();
+          return;
+        }
+        if (mod && e.key.toLowerCase() === 'c') {
+          e.preventDefault();
+          copyCanvasToClipboard();
+          return;
+        }
+
+        if (!mod && !e.altKey) {
+          const k = e.key.toLowerCase();
+          if (k === 'v') selectTool('select');
+          else if (k === 'p') selectTool('pen');
+          else if (k === 'm') selectTool('marker');
+          else if (k === 'a') selectTool('arrow');
+          else if (k === 'r') selectTool('rect');
+          else if (k === 'o') selectTool('circle');
+          else if (k === 't') selectTool('text');
+          else if (k === 'e') selectTool('eraser');
+          else if (k === 'g') toggleGrid();
+          else if (e.key === '?') shortcutsModal.classList.toggle('hidden');
+          else if (e.key === '[') {
+            if (state.tool === 'text' || state.selectedTextBoxId) {
+              const cur = (state.textBoxes.find(tb => tb.id === state.selectedTextBoxId)?.fontSize) || state.tbDefaultFontSize;
+              setTextBoxFontSize(cur - 2);
+            } else {
+              setStrokeWidth(state.strokeWidth - 2);
+            }
+          } else if (e.key === ']') {
+            if (state.tool === 'text' || state.selectedTextBoxId) {
+              const cur = (state.textBoxes.find(tb => tb.id === state.selectedTextBoxId)?.fontSize) || state.tbDefaultFontSize;
+              setTextBoxFontSize(cur + 2);
+            } else {
+              setStrokeWidth(state.strokeWidth + 2);
+            }
+          } else if (/^[1-6]$/.test(e.key)) {
+            const idx = parseInt(e.key, 10) - 1;
+            if (swatches[idx]) selectColor(swatches[idx].dataset.color);
+          }
+        }
+      });
+
+      window.addEventListener('resize', fitCanvasFrame);
+
+      // Init
+      state.hsv = hexToHsv(state.color);
+      renderTriangleWheel();
+      updateColorUI(state.color);
+      setStrokeWidth(state.strokeWidth);
+      clearDrawingLayer();
+      drawGrid();
+      saveHistory();
+      fitCanvasFrame();
+      syncPropertiesBar();
+    })();
+  </script>
+</body>
+</html>
